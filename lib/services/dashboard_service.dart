@@ -15,9 +15,9 @@ class DashboardService {
       final produkMenupis = await produkService.getProdukMenupis();
 
       final totalPendapatanHariIni =
-          transaksiHariIni.fold(0.0, (sum, t) => sum + t.hitungTotal());
+          transaksiHariIni.fold(0.0, (sum, t) => sum + t.hitungTotalAkhir());
       final totalPendapatanBulanIni =
-          transaksiBulanIni.fold(0.0, (sum, t) => sum + t.hitungTotal());
+          transaksiBulanIni.fold(0.0, (sum, t) => sum + t.hitungTotalAkhir());
 
       return {
         'totalProduk': produks.length,
@@ -48,7 +48,7 @@ class DashboardService {
         final transaksis =
             await transaksiService.getTransaksiByDateRange(startOfDay, endOfDay);
         final total =
-            transaksis.fold(0.0, (sum, t) => sum + t.hitungTotal());
+            transaksis.fold(0.0, (sum, t) => sum + t.hitungTotalAkhir());
 
         hasil.add({
           'hari': 'D${i + 1}',
@@ -122,7 +122,7 @@ class DashboardService {
           'id': t.id,
           'nomorTransaksi': t.nomorTransaksi,
           'tanggal': t.tanggal,
-          'total': t.hitungTotal(),
+          'total': t.hitungTotalAkhir(),
           'itemCount': t.items.length,
           'status': t.status.name,
 
@@ -141,7 +141,6 @@ class DashboardService {
       final chartHarian = await getChartPenjualanPerHari();
       final produkTerlaris = await getProdukTerlaris();
       final aktivitas = await getAktivitasTerbaru();
-      final produks = await produkService.getProduk();
       final produkMenupis = await produkService.getProdukMenupis();
 
       return {

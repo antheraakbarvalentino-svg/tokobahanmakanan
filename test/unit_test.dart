@@ -13,6 +13,7 @@ void main() {
         id: 'test_TRX001',
         items: [item],
         nomorTransaksi: 'TRX001',
+        status: StatusTransaksi.pending,
       );
 
       // Act
@@ -32,6 +33,7 @@ void main() {
         id: 'test_TRX002',
         items: [item1, item2],
         nomorTransaksi: 'TRX002',
+        status: StatusTransaksi.pending,
       );
 
       // Act
@@ -47,6 +49,7 @@ void main() {
         id: 'test_TRX003',
         items: [],
         nomorTransaksi: 'TRX003',
+        status: StatusTransaksi.pending,
       );
 
       // Act
@@ -64,6 +67,7 @@ void main() {
         id: 'test_TRX004',
         items: [item],
         nomorTransaksi: 'TRX004',
+        status: StatusTransaksi.pending,
       );
 
       // Act
@@ -81,6 +85,7 @@ void main() {
         id: 'test_TRX005',
         items: [item],
         nomorTransaksi: 'TRX005',
+        status: StatusTransaksi.pending,
       );
 
       // Act
@@ -159,6 +164,7 @@ void main() {
         id: 'test_TRX006',
         items: [],
         nomorTransaksi: 'TRX006',
+        status: StatusTransaksi.pending,
       );
 
       // Act
@@ -172,7 +178,7 @@ void main() {
     test('Nomor transaksi tidak boleh kosong', () {
       // Assert
       expect(
-        () => Transaksi(id: 'test_bad', items: [], nomorTransaksi: ''),
+        () => Transaksi(id: 'test_bad', items: [], nomorTransaksi: '', status: StatusTransaksi.pending),
         throwsA(isA<ArgumentError>()),
       );
     });
@@ -186,6 +192,7 @@ void main() {
         id: 'test_TRX007',
         items: [item1, item2],
         nomorTransaksi: 'TRX007',
+        status: StatusTransaksi.pending,
       );
 
       // Assert

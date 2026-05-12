@@ -30,6 +30,7 @@ void main() {
         id: 'test_TRX_001',
         items: [itemBeras, itemMinyak, itemTelur],
         nomorTransaksi: 'TRX-2024-001',
+        status: StatusTransaksi.pending,
       );
 
       expect(transaksi.items.length, equals(3));
@@ -65,6 +66,7 @@ void main() {
         id: 'test_TRX_002',
         items: [item1, item2],
         nomorTransaksi: 'TRX-2024-002',
+        status: StatusTransaksi.pending,
       );
 
       final totalSebelum = transaksi.hitungTotal();
@@ -87,6 +89,7 @@ void main() {
         id: 'test_TRX_003',
         items: [item],
         nomorTransaksi: 'TRX-2024-003',
+        status: StatusTransaksi.pending,
       );
 
       final total = transaksi.hitungTotal();
@@ -115,6 +118,7 @@ void main() {
         id: 'test_TRX_101',
         items: transaksi1Items,
         nomorTransaksi: 'TRX-001',
+        status: StatusTransaksi.pending,
       );
 
       // Transaksi 2
@@ -132,6 +136,7 @@ void main() {
         id: 'test_TRX_102',
         items: transaksi2Items,
         nomorTransaksi: 'TRX-002',
+        status: StatusTransaksi.pending,
       );
 
       final total1 = transaksi1.hitungTotal();
@@ -155,6 +160,7 @@ void main() {
         id: 'test_TRX_999',
         items: [],
         nomorTransaksi: 'TRX-2024-KOSONG',
+        status: StatusTransaksi.pending,
       );
 
       // Total awal harus 0
@@ -177,6 +183,7 @@ void main() {
         id: 'test_TRX_VALIDATE',
         items: [item],
         nomorTransaksi: 'TRX-VALIDATE',
+        status: StatusTransaksi.pending,
       );
 
       final struk = transaksi.generateStruk();

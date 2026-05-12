@@ -226,7 +226,7 @@ class AuthService {
         final user = User.fromJson(entry.value as Map<String, dynamic>);
         if (user.id == userId) {
           targetUser = user;
-          targetEmail = entry.key as String;
+          targetEmail = entry.key;
           break;
         }
       }

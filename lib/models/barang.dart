@@ -16,6 +16,22 @@ class Barang {
     }
   }
 
+  /// Factory constructor untuk membuat Barang dari JSON
+  factory Barang.fromJson(Map<String, dynamic> json) {
+    return Barang(
+      nama: json['nama'] as String,
+      harga: (json['harga'] as num).toDouble(),
+    );
+  }
+
+  /// Method untuk mengkonversi Barang ke JSON
+  Map<String, dynamic> toJson() {
+    return {
+      'nama': nama,
+      'harga': harga,
+    };
+  }
+
   @override
   String toString() => 'Barang(nama: $nama, harga: $harga)';
 

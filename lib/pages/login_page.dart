@@ -1,25 +1,75 @@
 import 'package:flutter/material.dart';
+
+import '../models/user.dart';
 import '../services/auth_service.dart';
 import '../utils/animations.dart';
+import 'home_page.dart';
+import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
-  final Function(bool) onAuthChanged;
-
-  const LoginPage({
-    super.key,
-    required this.onAuthChanged,
-  });
+  const LoginPage({super.key});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final AuthService _authService = AuthService();
+
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+
   bool _isLoading = false;
-  final authService = AuthService();
+  bool _obscurePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _authService.initializeAdminUser();
+  }
+
+  Future<void> _login() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      _showErrorDialog('Email dan password tidak boleh kosong');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    final result = await _authService.login(
+      email: email,
+      password: password,
+    );
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (result['success'] == true) {
+      final user = result['user'] as User;
+      Navigator.of(context).pushReplacementNamed('/home', arguments: user);
+    } else {
+      _showErrorDialog(result['message']?.toString() ?? 'Login gagal');
+    }
+  }
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kesalahan Login'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -28,53 +78,18 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _login() async {
-    if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      _showSnackBar('Email dan password harus diisi');
-      return;
-    }
-
-    if (!AuthService.isValidEmail(_emailController.text)) {
-      _showSnackBar('Format email tidak valid');
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    final result = await authService.login(
-      email: _emailController.text,
-      password: _passwordController.text,
-    );
-
-    setState(() {
-      _isLoading = false;
-    });
-
-    if (result['success']) {
-      _showSnackBar(result['message']);
-      widget.onAuthChanged(true);
-    } else {
-      _showSnackBar(result['message']);
-    }
-  }
-
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [Colors.green.shade400, Colors.green.shade600],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
+            colors: [
+              Colors.green.shade400,
+              Colors.green.shade700,
+            ],
           ),
         ),
         child: SafeArea(
@@ -86,25 +101,22 @@ class _LoginPageState extends State<LoginPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 40),
-                  // Logo/Title
                   ScaleAnimation(
                     duration: const Duration(milliseconds: 800),
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.9),
+                        color: Colors.white.withOpacity(0.2),
                       ),
                       child: const Icon(
                         Icons.shopping_bag,
                         size: 60,
-                        color: Colors.green,
+                        color: Colors.white,
                       ),
                     ),
                   ),
                   const SizedBox(height: 32),
-
-                  // Title
                   FadeInAnimation(
                     duration: const Duration(milliseconds: 800),
                     delay: 0.3,
@@ -132,30 +144,26 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 48),
-
-                  // Email Field
                   SlideInAnimation(
                     direction: SlideDirection.fromLeft,
                     duration: const Duration(milliseconds: 700),
                     child: TextField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         labelText: 'Email',
                         hintText: 'Masukkan email Anda',
-                        prefixIcon: const Icon(Icons.email),
+                        prefixIcon: Icon(Icons.email),
                         filled: true,
                         fillColor: Colors.white,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
                           borderSide: BorderSide.none,
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-
-                  // Password Field
                   SlideInAnimation(
                     direction: SlideDirection.fromLeft,
                     duration: const Duration(milliseconds: 700),
@@ -180,16 +188,14 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         filled: true,
                         fillColor: Colors.white,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        border: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
                           borderSide: BorderSide.none,
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 32),
-
-                  // Login Button
                   ScaleAnimation(
                     duration: const Duration(milliseconds: 600),
                     child: ElevatedButton.icon(
@@ -198,12 +204,7 @@ class _LoginPageState extends State<LoginPage> {
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.green,
-                                ),
-                              ),
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Text('Masuk'),
                       onPressed: _isLoading ? null : _login,
@@ -218,31 +219,33 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // Divider
                   FadeInAnimation(
                     delay: 0.6,
                     child: Row(
                       children: [
                         Expanded(
-                          child: Divider(color: Colors.white.withValues(alpha: 0.5)),
+                          child: Divider(
+                            color: Colors.white.withOpacity(0.5),
+                          ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
                           child: Text(
                             'atau',
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
+                            style: TextStyle(
+                              color: Colors.white70,
+                            ),
                           ),
                         ),
                         Expanded(
-                          child: Divider(color: Colors.white.withValues(alpha: 0.5)),
+                          child: Divider(
+                            color: Colors.white.withOpacity(0.5),
+                          ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // Register Link
                   SlideInAnimation(
                     direction: SlideDirection.fromBottom,
                     duration: const Duration(milliseconds: 700),
@@ -255,7 +258,11 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         GestureDetector(
                           onTap: () {
-                            Navigator.pushNamed(context, '/register');
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const RegisterPage(),
+                              ),
+                            );
                           },
                           child: const Text(
                             'Daftar di sini',
@@ -278,3 +285,4 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 }
+

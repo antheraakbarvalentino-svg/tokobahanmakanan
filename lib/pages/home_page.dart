@@ -45,6 +45,7 @@ class _HomePageState extends State<HomePage> {
       id: const Uuid().v4(),
       items: [],
       nomorTransaksi: 'TRX${DateTime.now().millisecondsSinceEpoch}',
+      status: StatusTransaksi.pending,
     );
   }
 
@@ -310,7 +311,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                           Text(
-                            'Rp ${transaksi.hitungTotal().toStringAsFixed(0)}',
+                            'Rp ${transaksi.hitungTotalAkhir().toStringAsFixed(0)}',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,

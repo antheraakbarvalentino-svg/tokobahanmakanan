@@ -15,6 +15,22 @@ class ItemTransaksi {
     }
   }
 
+  /// Factory constructor untuk membuat ItemTransaksi dari JSON
+  factory ItemTransaksi.fromJson(Map<String, dynamic> json) {
+    return ItemTransaksi(
+      barang: Barang.fromJson(json['barang'] as Map<String, dynamic>),
+      jumlah: json['jumlah'] as int,
+    );
+  }
+
+  /// Method untuk mengkonversi ItemTransaksi ke JSON
+  Map<String, dynamic> toJson() {
+    return {
+      'barang': barang.toJson(),
+      'jumlah': jumlah,
+    };
+  }
+
   /// Menghitung subtotal untuk item ini
   double get subtotal => barang.harga * jumlah;
 

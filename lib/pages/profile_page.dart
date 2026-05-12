@@ -1,41 +1,173 @@
 import 'package:flutter/material.dart';
-import 'dart:io';
-import 'package:image_picker/image_picker.dart';
+
 import '../models/user.dart';
 import '../services/auth_service.dart';
 import '../utils/animations.dart';
 
 class ProfilePage extends StatefulWidget {
   final User user;
-  final Function(User) onUserChanged;
 
-  const ProfilePage({
-    super.key,
-    required this.user,
-    required this.onUserChanged,
-  });
+  const ProfilePage({super.key, required this.user});
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  late TextEditingController _namaController;
-  late TextEditingController _emailController;
-  late TextEditingController _noTeleponController;
-  late TextEditingController _alamatController;
+  late User _user;
+  final AuthService _authService = AuthService();
+
   bool _isEditMode = false;
-  File? _selectedImage;
-  final ImagePicker _imagePicker = ImagePicker();
-  final authService = AuthService();
+  bool _isLoading = false;
+
+  late final TextEditingController _namaController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _noTeleponController;
+  late final TextEditingController _alamatController;
 
   @override
   void initState() {
     super.initState();
-    _namaController = TextEditingController(text: widget.user.nama);
-    _emailController = TextEditingController(text: widget.user.email);
-    _noTeleponController = TextEditingController(text: widget.user.noTelepon);
-    _alamatController = TextEditingController(text: widget.user.alamat);
+    _user = widget.user;
+    _namaController = TextEditingController(text: _user.nama);
+    _emailController = TextEditingController(text: _user.email);
+    _noTeleponController = TextEditingController(text: _user.noTelepon);
+    _alamatController = TextEditingController(text: _user.alamat);
+  }
+
+  void _toggleEditMode() {
+    setState(() {
+      _isEditMode = !_isEditMode;
+    });
+  }
+
+  Future<void> _saveProfile() async {
+    if (_namaController.text.trim().isEmpty ||
+        _emailController.text.trim().isEmpty ||
+        _noTeleponController.text.trim().isEmpty ||
+        _alamatController.text.trim().isEmpty) {
+      _showErrorDialog('Semua field harus diisi');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final updatedUser = User(
+        id: _user.id,
+        nama: _namaController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _user.password,
+        noTelepon: _noTeleponController.text.trim(),
+        alamat: _alamatController.text.trim(),
+        role: _user.role,
+        profileImagePath: _user.profileImagePath,
+        terdaftar: _user.terdaftar,
+      );
+
+      final result = await _authService.updateUser(updatedUser);
+
+      if (!mounted) return;
+
+      if (result['success'] == true) {
+        setState(() {
+          _user = updatedUser;
+          _isEditMode = false;
+          _isLoading = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profil berhasil diperbarui')),
+        );
+      } else {
+        setState(() => _isLoading = false);
+        _showErrorDialog(result['message']?.toString() ?? 'Gagal update');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showErrorDialog('Error: $e');
+    }
+  }
+
+  void _logout() async {
+    await _authService.logout();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed('/login');
+  }
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kesalahan'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoCard({
+    required IconData icon,
+    required String title,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.green.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.green.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Colors.green.shade400, size: 24),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    required bool enabled,
+    int maxLines = 1,
+  }) {
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      maxLines: maxLines,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        filled: enabled ? true : true,
+      ),
+    );
   }
 
   @override
@@ -47,106 +179,6 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
-  void _pickImage() async {
-    try {
-      final pickedFile = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 800,
-        maxHeight: 800,
-      );
-
-      if (pickedFile != null) {
-        setState(() {
-          _selectedImage = File(pickedFile.path);
-        });
-      }
-    } catch (e) {
-      _showSnackBar('Error picking image: $e');
-    }
-  }
-
-  void _toggleEditMode() {
-    if (_isEditMode) {
-      // Save changes
-      if (_namaController.text.isEmpty ||
-          _emailController.text.isEmpty ||
-          _noTeleponController.text.isEmpty ||
-          _alamatController.text.isEmpty) {
-        _showSnackBar('Semua field harus diisi');
-        return;
-      }
-
-      try {
-        final updatedUser = widget.user.copyWith(
-          nama: _namaController.text,
-          email: _emailController.text,
-          noTelepon: _noTeleponController.text,
-          alamat: _alamatController.text,
-          profileImagePath: _selectedImage?.path ?? widget.user.profileImagePath,
-        );
-
-        authService.updateUser(updatedUser).then((result) {
-          if (result['success']) {
-            widget.onUserChanged(updatedUser);
-            _showSnackBar('Profil berhasil diperbarui');
-          } else {
-            _showSnackBar('Error: ${result['message']}');
-          }
-        });
-      } catch (e) {
-        _showSnackBar('Error: $e');
-        return;
-      }
-    }
-
-    setState(() {
-      _isEditMode = !_isEditMode;
-      if (!_isEditMode) {
-        _selectedImage = null;
-      }
-    });
-  }
-
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
-
-  void _logout() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text('Apakah Anda yakin ingin keluar?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              authService.logout().then((_) {
-                if (mounted) {
-                  Navigator.pushNamedAndRemoveUntil(
-                    context,
-                    '/login',
-                    (route) => false,
-                  );
-                }
-              });
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-            ),
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -155,315 +187,135 @@ class _ProfilePageState extends State<ProfilePage> {
         title: const Text('Profil Pengguna'),
         actions: [
           IconButton(
-            icon: Icon(_isEditMode ? Icons.check : Icons.edit),
+            icon: Icon(_isEditMode ? Icons.close : Icons.edit),
             onPressed: _toggleEditMode,
           ),
         ],
       ),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16.0),
+        child: FadeAnimation(
+          duration: const Duration(milliseconds: 600),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Profile Avatar
               ScaleAnimation(
-                duration: const Duration(milliseconds: 800),
-                child: Stack(
-                  alignment: Alignment.bottomRight,
-                  children: [
-                    Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.green.shade100,
-                        border: Border.all(
-                          color: Colors.green,
-                          width: 3,
-                        ),
-                      ),
-                      child: _selectedImage != null
-                          ? ClipOval(
-                              child: Image.file(
-                                _selectedImage!,
-                                fit: BoxFit.cover,
-                              ),
-                            )
-                          : widget.user.profileImagePath != null
-                              ? ClipOval(
-                                  child: Image.file(
-                                    File(widget.user.profileImagePath!),
-                                    fit: BoxFit.cover,
-                                  ),
-                                )
-                              : Center(
-                                  child: Text(
-                                    widget.user.nama.isNotEmpty
-                                        ? widget.user.nama[0].toUpperCase()
-                                        : '?',
-                                    style: const TextStyle(
-                                      fontSize: 48,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.green,
-                                    ),
-                                  ),
-                                ),
-                    ),
-                    if (_isEditMode)
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.green,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                        child: IconButton(
-                          icon: const Icon(Icons.camera_alt, color: Colors.white),
-                          onPressed: _pickImage,
-                        ),
-                      ),
-                  ],
+                duration: const Duration(milliseconds: 600),
+                child: CircleAvatar(
+                  radius: 60,
+                  backgroundColor: Colors.green.shade100,
+                  child: Icon(Icons.person, size: 64, color: Colors.green.shade400),
                 ),
               ),
               const SizedBox(height: 24),
 
-              // Edit Mode Info
-              if (_isEditMode)
-                FadeInAnimation(
-                  duration: const Duration(milliseconds: 600),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.blue.shade200),
+              if (!_isEditMode) ...[
+                Text(
+                  _user.nama,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _user.email,
+                  style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 24),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildInfoCard(
+                        icon: Icons.phone,
+                        title: 'No. Telepon',
+                        value: _user.noTelepon,
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit, color: Colors.blue.shade700),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Mode edit diaktifkan. Tekan centang untuk menyimpan perubahan.',
-                            style: TextStyle(color: Colors.blue.shade700),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildInfoCard(
+                        icon: Icons.admin_panel_settings,
+                        title: 'Role',
+                        value: _user.role.displayName,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+                _buildInfoCard(
+                  icon: Icons.location_on,
+                  title: 'Alamat',
+                  value: _user.alamat,
+                ),
+
+                const SizedBox(height: 32),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Logout'),
+                    onPressed: _logout,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red.shade400,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
                 ),
-              if (_isEditMode) const SizedBox(height: 24),
-
-              // Form Fields
-              SlideInAnimation(
-                direction: SlideDirection.fromLeft,
-                duration: const Duration(milliseconds: 700),
-                child: _buildTextField(
+              ] else ...[
+                _buildField(
                   controller: _namaController,
                   label: 'Nama Lengkap',
                   icon: Icons.person,
-                  enabled: _isEditMode,
+                  enabled: true,
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              SlideInAnimation(
-                direction: SlideDirection.fromLeft,
-                duration: const Duration(milliseconds: 700),
-                child: _buildTextField(
+                _buildField(
                   controller: _emailController,
                   label: 'Email',
                   icon: Icons.email,
-                  enabled: false, // Email tidak bisa diubah
-                  keyboardType: TextInputType.emailAddress,
+                  enabled: false,
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              SlideInAnimation(
-                direction: SlideDirection.fromLeft,
-                duration: const Duration(milliseconds: 700),
-                child: _buildTextField(
+                _buildField(
                   controller: _noTeleponController,
                   label: 'No. Telepon',
                   icon: Icons.phone,
-                  enabled: _isEditMode,
-                  keyboardType: TextInputType.phone,
+                  enabled: true,
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              SlideInAnimation(
-                direction: SlideDirection.fromLeft,
-                duration: const Duration(milliseconds: 700),
-                child: _buildTextField(
+                _buildField(
                   controller: _alamatController,
                   label: 'Alamat',
                   icon: Icons.location_on,
-                  enabled: _isEditMode,
+                  enabled: true,
                   maxLines: 3,
                 ),
-              ),
-              const SizedBox(height: 24),
 
-              // Member Since Section
-              FadeInAnimation(
-                delay: 0.4,
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Anggota Sejak',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _formatDate(widget.user.terdaftar),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 24),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.save),
+                    label: const Text('Simpan Perubahan'),
+                    onPressed: _isLoading ? null : _saveProfile,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green.shade400,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
-
-              // Account Stats
-              Row(
-                children: [
-                  Expanded(
-                    child: ScaleAnimation(
-                      duration: const Duration(milliseconds: 600),
-                      child: _buildStatCard(
-                        title: 'Transaksi',
-                        value: '12',
-                        icon: Icons.shopping_cart,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ScaleAnimation(
-                      duration: const Duration(milliseconds: 600),
-                      child: _buildStatCard(
-                        title: 'Poin',
-                        value: '450',
-                        icon: Icons.star,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // Logout Button
-              FadeInAnimation(
-                delay: 0.6,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Logout'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
-                      vertical: 12,
-                    ),
-                  ),
-                  onPressed: _logout,
-                ),
-              ),
+              ],
             ],
           ),
         ),
       ),
     );
   }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    required bool enabled,
-    TextInputType keyboardType = TextInputType.text,
-    int maxLines = 1,
-  }) {
-    return TextField(
-      controller: controller,
-      enabled: enabled,
-      keyboardType: keyboardType,
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        filled: !enabled,
-        fillColor: !enabled ? Colors.grey.shade100 : Colors.transparent,
-      ),
-    );
-  }
-
-  Widget _buildStatCard({
-    required String title,
-    required String value,
-    required IconData icon,
-  }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Icon(icon, size: 32, color: Colors.green),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.grey,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    final months = [
-      'Januari',
-      'Februari',
-      'Maret',
-      'April',
-      'Mei',
-      'Juni',
-      'Juli',
-      'Agustus',
-      'September',
-      'Oktober',
-      'November',
-      'Desember',
-    ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
-  }
 }
+

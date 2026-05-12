@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/transaksi.dart';
-import '../models/item_transaksi.dart';
-import '../models/barang.dart';
 
 /// Service untuk manajemen transaksi
 class TransaksiService {
@@ -60,7 +58,16 @@ class TransaksiService {
       if (index == -1) return false;
       
       final transaksi = transaksis[index];
-      transaksi.status = status;
+      transaksis[index] = Transaksi(
+        id: transaksi.id,
+        items: transaksi.items,
+        nomorTransaksi: transaksi.nomorTransaksi,
+        status: status,
+        namaPembeli: transaksi.namaPembeli,
+        diskon: transaksi.diskon,
+        pajak: transaksi.pajak,
+        tanggal: transaksi.tanggal,
+      );
       
       final jsonList = transaksis.map((t) => t.toJson()).toList();
       await prefs.setString(_transaksisKey, jsonEncode(jsonList));
@@ -106,7 +113,7 @@ class TransaksiService {
   Future<double> getTotalTransaksiHariIni() async {
     try {
       final transaksis = await getTransaksiHariIni();
-      return transaksis.fold<double>(0.0, (sum, t) => sum + t.hitungTotal());
+      return transaksis.fold<double>(0.0, (sum, t) => sum + t.hitungTotalAkhir());
     } catch (e) {
       return 0.0;
     }
@@ -116,7 +123,7 @@ class TransaksiService {
   Future<double> getTotalTransaksiBulanIni() async {
     try {
       final transaksis = await getTransaksiBulanIni();
-      return transaksis.fold<double>(0.0, (sum, t) => sum + t.hitungTotal());
+      return transaksis.fold<double>(0.0, (sum, t) => sum + t.hitungTotalAkhir());
     } catch (e) {
       return 0.0;
     }

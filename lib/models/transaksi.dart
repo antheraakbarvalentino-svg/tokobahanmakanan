@@ -1,9 +1,14 @@
 import 'package:intl/intl.dart';
 import 'item_transaksi.dart';
 
-/// Status transaksi
-enum StatusTransaksi { pending, selesai, batal }
+/// Enum untuk status transaksi
+enum StatusTransaksi {
+  pending,
+  selesai,
+  batal,
+}
 
+/// Extension untuk mendapatkan display name dari status
 extension StatusTransaksiExtension on StatusTransaksi {
   String get displayName {
     switch (this) {
@@ -23,26 +28,57 @@ class Transaksi {
   final List<ItemTransaksi> items;
   final DateTime tanggal;
   final String nomorTransaksi;
-  final String? userIdKasir;
+  final StatusTransaksi status;
   final String? namaPembeli;
-  StatusTransaksi status;
-  double? diskon;
-  double? pajak;
+  final double? diskon;
+  final double? pajak;
 
   Transaksi({
     required this.id,
     required this.items,
     required this.nomorTransaksi,
-    this.userIdKasir,
+    required this.status,
     this.namaPembeli,
-    DateTime? tanggal,
-    this.status = StatusTransaksi.selesai,
     this.diskon,
     this.pajak,
+    DateTime? tanggal,
   }) : tanggal = tanggal ?? DateTime.now() {
     if (nomorTransaksi.isEmpty) {
       throw ArgumentError('Nomor transaksi tidak boleh kosong');
     }
+  }
+
+  /// Factory constructor untuk membuat Transaksi dari JSON
+  factory Transaksi.fromJson(Map<String, dynamic> json) {
+    return Transaksi(
+      id: json['id'] as String,
+      items: (json['items'] as List<dynamic>)
+          .map((item) => ItemTransaksi.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      tanggal: DateTime.parse(json['tanggal'] as String),
+      nomorTransaksi: json['nomorTransaksi'] as String,
+      status: StatusTransaksi.values.firstWhere(
+        (e) => e.name == json['status'],
+        orElse: () => StatusTransaksi.pending,
+      ),
+      namaPembeli: json['namaPembeli'] as String?,
+      diskon: json['diskon'] as double?,
+      pajak: json['pajak'] as double?,
+    );
+  }
+
+  /// Method untuk mengkonversi Transaksi ke JSON
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'items': items.map((item) => item.toJson()).toList(),
+      'tanggal': tanggal.toIso8601String(),
+      'nomorTransaksi': nomorTransaksi,
+      'status': status.name,
+      'namaPembeli': namaPembeli,
+      'diskon': diskon,
+      'pajak': pajak,
+    };
   }
 
   /// Menghitung total belanja dari semua items
@@ -50,14 +86,20 @@ class Transaksi {
     if (items.isEmpty) {
       return 0;
     }
-    double total = items.fold(0.0, (sum, item) => sum + item.subtotal);
-    if (diskon != null && diskon! > 0) {
+    return items.fold(0, (sum, item) => sum + item.subtotal);
+  }
+
+  /// Menghitung total akhir setelah diskon dan pajak
+  double hitungTotalAkhir() {
+    double subtotal = hitungTotal();
+    double total = subtotal;
+    if (diskon != null) {
       total -= diskon!;
     }
-    if (pajak != null && pajak! > 0) {
+    if (pajak != null) {
       total += pajak!;
     }
-    return total;
+    return total < 0 ? 0 : total;
   }
 
   /// Menambahkan item ke dalam transaksi
@@ -69,52 +111,6 @@ class Transaksi {
   void hapusItem(int index) {
     if (index >= 0 && index < items.length) {
       items.removeAt(index);
-    }
-  }
-
-  /// Convert to JSON
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'nomorTransaksi': nomorTransaksi,
-      'tanggal': tanggal.toIso8601String(),
-      'userIdKasir': userIdKasir,
-      'namaPembeli': namaPembeli,
-      'status': status.toString().split('.').last,
-      'items': items.map((i) => {
-        'barangNama': i.barang.nama,
-        'barangHarga': i.barang.harga,
-        'jumlah': i.jumlah,
-      }).toList(),
-      'diskon': diskon,
-      'pajak': pajak,
-      'total': hitungTotal(),
-    };
-  }
-
-  /// Create from JSON
-  factory Transaksi.fromJson(Map<String, dynamic> json) {
-    return Transaksi(
-      id: json['id'] as String,
-      nomorTransaksi: json['nomorTransaksi'] as String,
-      tanggal: DateTime.parse(json['tanggal'] as String),
-      userIdKasir: json['userIdKasir'] as String?,
-      namaPembeli: json['namaPembeli'] as String?,
-      status: _parseStatus(json['status'] as String?),
-      diskon: (json['diskon'] as num?)?.toDouble(),
-      pajak: (json['pajak'] as num?)?.toDouble(),
-      items: [],
-    );
-  }
-
-  static StatusTransaksi _parseStatus(String? status) {
-    switch (status) {
-      case 'pending':
-        return StatusTransaksi.pending;
-      case 'batal':
-        return StatusTransaksi.batal;
-      default:
-        return StatusTransaksi.selesai;
     }
   }
 
@@ -132,35 +128,47 @@ class Transaksi {
     if (namaPembeli != null && namaPembeli!.isNotEmpty) {
       struk.writeln('Pembeli: $namaPembeli');
     }
+    struk.writeln('Status: ${status.displayName}');
     struk.writeln('');
 
     struk.writeln('───────────────────────────────────');
-    struk.writeln('Barang              Qty    Harga');
+    struk.writeln('Barang              Qty  Harga   Subtotal');
     struk.writeln('───────────────────────────────────');
 
     for (var item in items) {
       final namaBarang = item.barang.nama;
       final qty = item.jumlah.toString();
+      final harga = 'Rp ${item.barang.harga.toStringAsFixed(0)}';
       final subtotal = 'Rp ${item.subtotal.toStringAsFixed(0)}';
 
+      // Format: nama barang | qty | harga per unit | subtotal
       struk.writeln(
-          '${namaBarang.padRight(15)} ${qty.padLeft(3)}x ${subtotal.padLeft(12)}');
+          '${namaBarang.padRight(15)} ${qty.padLeft(3)} ${harga.padLeft(8)} ${subtotal.padLeft(10)}');
     }
 
     struk.writeln('───────────────────────────────────');
 
+    final subtotalItems = hitungTotal();
+    final subtotalText = 'Rp ${subtotalItems.toStringAsFixed(0)}';
+    struk.writeln('SUBTOTAL${' ' * 16}${subtotalText.padLeft(12)}');
+
+    double totalAkhir = subtotalItems;
+
     if (diskon != null && diskon! > 0) {
       final diskonText = 'Rp ${diskon!.toStringAsFixed(0)}';
-      struk.writeln('Diskon${' ' * 17}${diskonText.padLeft(12)}');
+      struk.writeln('DISKON${' ' * 18}${diskonText.padLeft(12)}');
+      totalAkhir -= diskon!;
     }
 
     if (pajak != null && pajak! > 0) {
       final pajakText = 'Rp ${pajak!.toStringAsFixed(0)}';
-      struk.writeln('Pajak${' ' * 19}${pajakText.padLeft(12)}');
+      struk.writeln('PAJAK${' ' * 19}${pajakText.padLeft(12)}');
+      totalAkhir += pajak!;
     }
 
-    final total = hitungTotal();
-    final totalText = 'Rp ${total.toStringAsFixed(0)}';
+    struk.writeln('───────────────────────────────────');
+
+    final totalText = 'Rp ${totalAkhir.toStringAsFixed(0)}';
     struk.writeln('TOTAL${' ' * 20}${totalText.padLeft(12)}');
 
     struk.writeln('═══════════════════════════════════');

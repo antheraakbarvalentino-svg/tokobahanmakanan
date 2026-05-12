@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+/// Fade Animation Widget (Alias untuk FadeInAnimation)
+typedef FadeAnimation = FadeInAnimation;
+
 /// Fade In Animation Widget
 class FadeInAnimation extends StatefulWidget {
   final Widget child;

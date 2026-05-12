@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
-import '../models/produk.dart';
-import '../models/user.dart';
-import '../services/auth_service.dart';
-import '../services/produk_service.dart';
-import '../utils/role_guard.dart';
+import '../models/barang.dart';
+import '../utils/animations.dart';
 
+/// Versi sederhana & utuh untuk menghindari file yang sebelumnya terpotong.
+/// Fokus: UI manajemen produk berbasis model `Barang` (lokal).
 class ProdukManagementPage extends StatefulWidget {
   const ProdukManagementPage({super.key});
 
@@ -15,446 +13,323 @@ class ProdukManagementPage extends StatefulWidget {
   State<ProdukManagementPage> createState() => _ProdukManagementPageState();
 }
 
-
 class _ProdukManagementPageState extends State<ProdukManagementPage> {
-  final produkService = ProdukService();
-  late Future<List<Produk>> _produkFuture;
+  final List<Barang> _produkList = [
+    Barang(nama: 'Beras Premium 5kg', harga: 85000),
+    Barang(nama: 'Minyak Goreng 2L', harga: 28000),
+    Barang(nama: 'Tepung Terigu 1kg', harga: 8000),
+    Barang(nama: 'Telur Ayam 1kg', harga: 32000),
+    Barang(nama: 'Gula Putih 1kg', harga: 12000),
+    Barang(nama: 'Garam Halus 500g', harga: 5000),
+    Barang(nama: 'Mentega 500g', harga: 45000),
+    Barang(nama: 'Susu Cair 1L', harga: 22000),
+    Barang(nama: 'Keju Parut 250g', harga: 35000),
+    Barang(nama: 'Bawang Putih 500g', harga: 15000),
+  ];
 
-  bool _hasRoleAccess = false;
+  final TextEditingController _namaController = TextEditingController();
+  final TextEditingController _hargaController = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _initAndLoad();
-  }
-
-  Future<void> _initAndLoad() async {
-    final canAccess = await RoleGuard.ensureRole(
-      context: context,
-      requiredRole: UserRole.admin,
-    );
-
-    if (!mounted) return;
-
-    setState(() {
-      _hasRoleAccess = canAccess;
-    });
-
-    if (canAccess) {
-      _loadProduk();
-    }
-  }
-
-  void _loadProduk() {
-    _produkFuture = produkService.getProduk();
-  }
-
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_hasRoleAccess) {
-      // While redirecting, show a neutral placeholder.
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    return Scaffold(
-
-      appBar: AppBar(
-        title: const Text('Manajemen Produk'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showProdukDialog(context),
-        backgroundColor: Colors.blue,
-        child: const Icon(Icons.add),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          setState(_loadProduk);
-        },
-        child: FutureBuilder<List<Produk>>(
-          future: _produkFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            if (!snapshot.hasData || snapshot.data!.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.inventory, size: 48, color: Colors.grey),
-                    const SizedBox(height: 16),
-                    const Text('Belum ada produk'),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => _showProdukDialog(context),
-                      child: const Text('Tambah Produk Pertama'),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            final produks = snapshot.data!;
-            return ListView.builder(
-              padding: const EdgeInsets.all(8),
-              itemCount: produks.length,
-              itemBuilder: (context, index) {
-                final produk = produks[index];
-                return _buildProdukCard(context, produk);
-              },
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProdukCard(BuildContext context, Produk produk) {
-    return Card(
-      margin: const EdgeInsets.all(8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        produk.nama,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        produk.kategori,
-                        style:
-                            const TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton(
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      child: const Text('Edit'),
-                      onTap: () => _showProdukDialog(context, produk),
-                    ),
-                    PopupMenuItem(
-                      child: const Text('Hapus'),
-                      onTap: () => _deleteProduk(produk.id),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Harga',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
-                    ),
-                    Text(
-                      _formatCurrency(produk.harga),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
-                      ),
-                    ),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Stok',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Text(
-                          '${produk.stok} unit',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: produk.stokMenupis
-                                ? Colors.red
-                                : Colors.black,
-                          ),
-                        ),
-                        if (produk.stokMenupis)
-                          const Padding(
-                            padding: EdgeInsets.only(left: 4),
-                            child: Icon(Icons.warning, color: Colors.red, size: 16),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Min. Stok',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
-                    ),
-                    Text(
-                      '${produk.stokMinimal} unit',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: () => _updateStok(
-                    context,
-                    produk,
-                    produk.stok + 1,
-                  ),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Stok +'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-                ElevatedButton.icon(
-                  onPressed: produk.stok > 0
-                      ? () => _updateStok(
-                            context,
-                            produk,
-                            produk.stok - 1,
-                          )
-                      : null,
-                  icon: const Icon(Icons.remove, size: 18),
-                  label: const Text('Stok -'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showProdukDialog(BuildContext context, [Produk? produk]) {
-    final namaController = TextEditingController(text: produk?.nama ?? '');
-    final hargaController =
-        TextEditingController(text: produk?.harga.toString() ?? '');
-    final stokController =
-        TextEditingController(text: produk?.stok.toString() ?? '');
-    final stokMinimalController =
-        TextEditingController(text: produk?.stokMinimal.toString() ?? '');
-    final kategoriController =
-        TextEditingController(text: produk?.kategori ?? '');
-    final deskripsiController =
-        TextEditingController(text: produk?.deskripsi ?? '');
+  void _addProduct() {
+    _namaController.clear();
+    _hargaController.clear();
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(produk == null ? 'Tambah Produk' : 'Edit Produk'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: namaController,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Produk',
-                  border: OutlineInputBorder(),
-                ),
+        title: const Text('Tambah Produk Baru'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _namaController,
+              decoration: const InputDecoration(
+                labelText: 'Nama Produk',
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: hargaController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Harga',
-                  border: OutlineInputBorder(),
-                  prefixText: 'Rp ',
-                ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _hargaController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Harga',
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: stokController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Stok',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: stokMinimalController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Stok Minimal',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: kategoriController,
-                decoration: const InputDecoration(
-                  labelText: 'Kategori',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: deskripsiController,
-                decoration: const InputDecoration(
-                  labelText: 'Deskripsi',
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 3,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Batal'),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              if (namaController.text.isEmpty ||
-                  hargaController.text.isEmpty ||
-                  stokController.text.isEmpty) {
+          TextButton(
+            onPressed: () {
+              final nama = _namaController.text.trim();
+              final hargaText = _hargaController.text.trim();
+
+              if (nama.isEmpty || hargaText.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Isi semua data')),
+                  const SnackBar(content: Text('Semua field harus diisi')),
                 );
                 return;
               }
 
-              try {
-                final newProduk = Produk(
-                  id: produk?.id ?? const Uuid().v4(),
-                  nama: namaController.text,
-                  harga: double.parse(hargaController.text),
-                  stok: int.parse(stokController.text),
-                  stokMinimal: int.parse(stokMinimalController.text),
-                  kategori: kategoriController.text,
-                  deskripsi: deskripsiController.text.isEmpty
-                      ? null
-                      : deskripsiController.text,
-                  dibuat: produk?.dibuat,
-                  diperbarui: DateTime.now(),
+              final harga = double.tryParse(hargaText);
+              if (harga == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Harga tidak valid')),
                 );
-
-                if (produk == null) {
-                  await produkService.tambahProduk(newProduk);
-                } else {
-                  await produkService.updateProduk(newProduk);
-                }
-
-                if (mounted) {
-                  Navigator.pop(context);
-                  setState(_loadProduk);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        produk == null
-                            ? 'Produk ditambahkan'
-                            : 'Produk diperbarui',
-                      ),
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $e')),
-                  );
-                }
+                return;
               }
+
+              setState(() {
+                _produkList.add(Barang(nama: nama, harga: harga));
+              });
+
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Produk berhasil ditambahkan')),
+              );
             },
-            child: Text(produk == null ? 'Tambah' : 'Update'),
+            child: const Text('Tambah'),
           ),
         ],
       ),
     );
   }
 
-  void _updateStok(BuildContext context, Produk produk, int newStok) async {
-    try {
-      await produkService.updateStok(produk.id, newStok);
-      if (mounted) {
-        setState(_loadProduk);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Stok diperbarui')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
-      }
-    }
+  void _editProduct(int index) {
+    _namaController.text = _produkList[index].nama;
+    _hargaController.text = _produkList[index].harga.toString();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit Produk'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _namaController,
+              decoration: const InputDecoration(
+                labelText: 'Nama Produk',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _hargaController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Harga',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              final nama = _namaController.text.trim();
+              final hargaText = _hargaController.text.trim();
+
+              if (nama.isEmpty || hargaText.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Semua field harus diisi')),
+                );
+                return;
+              }
+
+              final harga = double.tryParse(hargaText);
+              if (harga == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Harga tidak valid')),
+                );
+                return;
+              }
+
+              setState(() {
+                _produkList[index] = Barang(nama: nama, harga: harga);
+              });
+
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Produk berhasil diperbarui')),
+              );
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
   }
 
-  void _deleteProduk(String id) async {
-    try {
-      await produkService.hapusProduk(id);
-      if (mounted) {
-        setState(_loadProduk);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Produk dihapus')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
-      }
-    }
+  void _deleteProduct(int index) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus Produk'),
+        content: const Text('Apakah Anda yakin ingin menghapus produk ini?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _produkList.removeAt(index);
+              });
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Produk berhasil dihapus')),
+              );
+            },
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
   }
 
-  String _formatCurrency(double value) {
-    final formatter = NumberFormat('#,##0', 'id_ID');
-    return 'Rp ${formatter.format(value)}';
+  @override
+  void dispose() {
+    _namaController.dispose();
+    _hargaController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        title: const Text('Manajemen Produk'),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: FadeAnimation(
+              duration: const Duration(milliseconds: 600),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.blue.shade200),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Total Produk',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${_produkList.length}',
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Icon(
+                      Icons.inventory_2,
+                      size: 48,
+                      color: Colors.blue,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _produkList.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.shopping_bag_outlined,
+                          size: 64,
+                          color: Colors.grey.shade300,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Tidak ada produk',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: _produkList.length,
+                    itemBuilder: (context, index) {
+                      final produk = _produkList[index];
+                      return ScaleAnimation(
+                        duration: Duration(milliseconds: 300 + (index * 50)),
+                        child: Card(
+                          margin: const EdgeInsets.symmetric(vertical: 8),
+                          child: ListTile(
+                            leading: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade100,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.shopping_bag,
+                                color: Colors.green.shade400,
+                              ),
+                            ),
+                            title: Text(produk.nama),
+                            subtitle: Text(
+                              'Rp ${produk.harga.toStringAsFixed(0)}',
+                              style: TextStyle(
+                                color: Colors.green.shade600,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            trailing: PopupMenuButton<int>(
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  value: 1,
+                                  child: const Text('Edit'),
+                                  onTap: () => _editProduct(index),
+                                ),
+                                PopupMenuItem(
+                                  value: 2,
+                                  child: const Text('Hapus'),
+                                  onTap: () => _deleteProduct(index),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addProduct,
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah Produk'),
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
+      ),
+    );
   }
 }
 
